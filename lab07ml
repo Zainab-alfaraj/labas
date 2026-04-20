@@ -1,0 +1,137 @@
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+df = pd.read_csv(r'c:\Users\Zaaf6\Downloads\Ecommerce_Customers.csv')
+
+
+# Step 2: Explore the Data
+
+print(df.head())
+print()
+print(df.info())
+print()
+print(df.describe())
+print()
+print("Shape:", df.shape)
+print()
+print("Columns:", df.columns.tolist())
+
+
+# --- Missing Data Heatmap ---
+sns.heatmap(df.isnull(), yticklabels=False, cbar=False, cmap='viridis')
+plt.title('Missing Data Heatmap')
+plt.tight_layout()
+plt.show()
+
+print('Missing values per column:')
+print(df.isnull().sum())
+
+# --- Distribution of Yearly Amount Spent ---
+sns.histplot(df['Yearly Amount Spent'], kde=True, color='darkred', bins=30)
+plt.title('Distribution of Yearly Amount Spent')
+plt.show()
+
+# --- Scatter Plots ---
+fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+
+sns.scatterplot(x='Avg. Session Length', y='Yearly Amount Spent', data=df, ax=axes[0,0], color='blue')
+axes[0,0].set_title('Avg. Session Length vs Yearly Amount Spent')
+
+sns.scatterplot(x='Time on App', y='Yearly Amount Spent', data=df, ax=axes[0,1], color='green')
+axes[0,1].set_title('Time on App vs Yearly Amount Spent')
+
+sns.scatterplot(x='Time on Website', y='Yearly Amount Spent', data=df, ax=axes[1,0], color='orange')
+axes[1,0].set_title('Time on Website vs Yearly Amount Spent')
+
+sns.scatterplot(x='Length of Membership', y='Yearly Amount Spent', data=df, ax=axes[1,1], color='red')
+axes[1,1].set_title('Length of Membership vs Yearly Amount Spent')
+
+plt.tight_layout()
+plt.show()
+
+# --- Pairplot ---
+sns.pairplot(df[['Avg. Session Length', 'Time on App', 'Time on Website', 'Length of Membership', 'Yearly Amount Spent']])
+plt.show()
+
+# --- Correlation Heatmap ---
+numerical_df = df.select_dtypes(include=[np.number])
+plt.figure(figsize=(10, 6))
+sns.heatmap(numerical_df.corr(), annot=True, cmap='coolwarm', fmt='.2f')
+plt.title('Correlation Heatmap')
+plt.tight_layout()
+plt.show()
+
+# Data Cleaning
+print('Total missing values:', df.isnull().sum().sum())
+
+
+# Step 5: Feature Engineering & Data Preparation
+
+median_spent = df['Yearly Amount Spent'].median()
+print(f'Median Yearly Amount Spent: ${median_spent:.2f}')
+
+df['High_Spender'] = (df['Yearly Amount Spent'] > median_spent).astype(int)
+print(f'\nTarget variable distribution:')
+print(df['High_Spender'].value_counts())
+
+sns.set_style('whitegrid')
+sns.countplot(x='High_Spender', hue='High_Spender', data=df, palette='RdBu_r', legend=False)
+plt.title('High Spender Distribution')
+plt.xlabel('High Spender (0 = No, 1 = Yes)')
+plt.show()
+
+df.drop(['Email', 'Address', 'Avatar', 'Yearly Amount Spent'], axis=1, inplace=True)
+print(df.head())
+print(f'\nFinal dataset shape: {df.shape}')
+print(f'Columns: {list(df.columns)}')
+
+# Step 6: Build the Logistic Regression Model
+
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+
+
+X = df.drop('High_Spender', axis=1)
+y = df['High_Spender']
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.30, random_state=101)
+
+print(f'Training set size: {X_train.shape[0]}')
+print(f'Testing set size: {X_test.shape[0]}')
+
+
+logmodel = LogisticRegression(max_iter=1000)
+logmodel.fit(X_train, y_train)
+
+predictions = logmodel.predict(X_test)
+
+
+# Step 7: Model Evaluation
+
+from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
+
+# --- Classification Report ---
+print('\n===== Classification Report =====')
+print(classification_report(y_test, predictions))
+
+# --- Confusion Matrix ---
+print('===== Confusion Matrix =====')
+print(confusion_matrix(y_test, predictions))
+
+# --- Confusion Matrix Heatmap ---
+plt.figure(figsize=(8, 6))
+sns.heatmap(confusion_matrix(y_test, predictions), annot=True, fmt='d', cmap='Blues',
+            xticklabels=['Low Spender', 'High Spender'],
+            yticklabels=['Low Spender', 'High Spender'])
+plt.xlabel('Predicted')
+plt.ylabel('Actual')
+plt.title('Confusion Matrix')
+plt.show()
+
+# --- Accuracy ---
+accuracy = accuracy_score(y_test, predictions)
+print(f'\nModel Accuracy: {accuracy:.4f}')
+print(f'Model Accuracy: {accuracy*100:.2f}%')
